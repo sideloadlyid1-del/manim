@@ -5,11 +5,12 @@ Start programmet fra denne mappen med
 
     manimgl integrasjon.py
 
-Dra i de gule punktene og gliderne, og klikk på knappene.
+Hvert tema forklares steg for steg, og figuren viser det steget handler om. Underveis kan
+du dra i de gule punktene og gliderne for å utforske selv.
 
-    1–9            velg tema               mellomrom    spill av / stopp
-    ← →            forrige / neste tema    r            nullstill temaet
-    t / o / l      teori / oppgave / løsning            esc   avslutt
+    → ←            neste / forrige steg    mellomrom    spill av / stopp
+    1–9, ↑ ↓       velg tema               r            tilbake til figuren i steget
+    esc            avslutt
 
 Vil du utforske andre funksjoner? Legg dem til i listen FUNKSJONER lenger ned.
 
@@ -259,6 +260,11 @@ FUNKSJONER = [
 ]
 
 
+def integrand(navn: str) -> str:
+    """Et uttrykk med flere ledd trenger parentes når det står foran dx"""
+    return rf"\left({navn}\right)" if "+" in navn else navn
+
+
 def trappesum(f, a: float, b: float, n: int, metode: str) -> float:
     dx = (b - a) / n
     x = a + dx * np.arange(n + 1)
@@ -281,10 +287,9 @@ class Tema:
     glidere: list[tuple] = []
     # Hva som skjer når man trykker spill av: (nøkkel, fra, til, sekunder)
     avspilling: tuple | None = None
-    teori: list[str] = []
-    oppgave: list[str] = []
-    losning: list[str] = []
-    kode: list[str] = []
+    # Forklaringen, ett steg om gangen: (overskrift, avsnitt, hva figuren skal vise)
+    # Avsnitt som begynner med KODE settes som programkode
+    steg: list[tuple[str, list[str], dict]] = []
 
     def tegn(self, p: Integrasjon, s: dict) -> list[tuple[str, str, str]]:
         raise NotImplementedError
@@ -317,25 +322,37 @@ class Trappesum(MedFunksjon):
     start = dict(funk=0, a=0.0, b=4.0, n=6, metode="venstre")
     glidere = [("n", "Antall trapper n", 1, 80, 1)]
     avspilling = ("n", 1, 80, 9)
-    teori = [
-        r"Del $[a,\,b]$ i $n$ like brede deler med bredde $\Delta x=\frac{b-a}{n}$, og "
-        r"legg et rektangel på hver del.",
-        r"Summen av $f(x_i)\cdot\Delta x$ kalles en trappesum.",
-        r"Når $n\to\infty$, går trappesummen mot det bestemte integralet.",
-        "Prøv: Dra n oppover. Hva skjer med avviket? Når er venstresummen for liten, "
-        "og når er den for stor?",
-    ]
-    oppgave = [
-        r"La $f(x)=x^2$ på $[0,\,4]$.",
-        r"a) Regn ut venstre trappesum med $n=4$.",
-        r"b) Er summen for stor eller for liten? Hvorfor?",
-    ]
-    losning = [
-        r"a) $\Delta x=\frac{4-0}{4}=1$",
-        r"$1\cdot(0^2+1^2+2^2+3^2)=14$",
-        r"b) For liten. $f$ vokser på hele intervallet, så venstre side er det laveste "
-        r"punktet på hver del.",
-        r"Eksakt verdi er $\frac{64}{3}\approx 21{,}33$.",
+    steg = [
+        ("Et areal vi ikke har formel for", [
+            r"Vi vil finne arealet under grafen fra $a$ til $b$. Kanten er krum, så vi kan "
+            r"ikke bruke formelen for et rektangel direkte.",
+            "Men vi kan dekke området med rektangler, og dem kan vi regne på.",
+        ], dict(n=1, metode="venstre")),
+        ("Del opp i trapper", [
+            r"Vi deler $[a,\,b]$ i $n$ like brede deler: $\Delta x=\frac{b-a}{n}$",
+            r"Her er $n=4$, så $\Delta x=\frac{4-0}{4}=1$.",
+            r"Hvert rektangel er $\Delta x$ bredt. Høyden leser vi av på grafen, her i "
+            r"venstre kant av hver del.",
+        ], dict(a=0.0, b=4.0, n=4, metode="venstre")),
+        ("Legg sammen", [
+            r"Ett rektangel har arealet $f(x_i)\cdot\Delta x$. Summen av alle kalles en "
+            r"trappesum:",
+            r"$S_n=\sum_{i=1}^{n} f(x_i)\cdot\Delta x$",
+            "Når grafen stiger, blir venstre trappesum for liten. Hullene "
+            "mellom trappene og grafen mangler.",
+        ], dict(n=6, metode="venstre")),
+        ("Høyre side gir for mye", [
+            "Leser vi av høyden i høyre kant, stikker rektanglene over grafen i stedet.",
+            "Det riktige arealet er altså klemt mellom de to summene når grafen stiger "
+            "hele veien.",
+        ], dict(n=6, metode="høyre")),
+        ("Tynnere og tynnere", [
+            "Med mange trapper blir hullene bittesmå, og avviket går mot null.",
+            r"Grenseverdien kaller vi det bestemte integralet:",
+            r"$\int_a^b f(x)\,\mathrm{d}x=\lim_{n\to\infty} S_n$",
+            r"Tegnet $\int$ er en strukket S for sum, og $\mathrm{d}x$ er bredden "
+            r"$\Delta x$ når den er blitt uendelig liten.",
+        ], dict(n=80, metode="venstre")),
     ]
 
     def tegn(self, p, s):
@@ -374,32 +391,41 @@ class NumeriskIntegrasjon(MedFunksjon):
     start = dict(funk=3, a=0.0, b=4.0, n=3, metode="trapes")
     glidere = [("n", "Antall deler n", 1, 40, 1)]
     avspilling = ("n", 1, 40, 9)
-    teori = [
-        r"Mange funksjoner har ingen antiderivert vi kan skrive opp, for eksempel "
-        r"$e^{-x^2/4}$. Da regner vi integralet ut tilnærmet.",
-        r"Trapesmetoden bruker rette linjer mellom punktene på grafen: "
-        r"$\frac{f(x_i)+f(x_{i+1})}{2}\cdot\Delta x$",
-        "Prøv: Sammenlign avvikene over. Hvilken metode er best når du dobler n?",
-    ]
-    oppgave = [
-        r"a) Bruk trapesmetoden med $n=2$ på $\int_0^4 x^2\,\mathrm{d}x$.",
-        r"b) Hvorfor blir svaret for stort?",
-        r"c) Skriv et program som regner ut integralet med trapesmetoden.",
-    ]
-    losning = [
-        r"a) $\Delta x=2$",
-        r"$\left(\frac{0+4}{2}+\frac{4+16}{2}\right)\cdot 2=24$",
-        r"b) Grafen krummer oppover, så linjene ligger over grafen. Eksakt: "
-        r"$\frac{64}{3}$",
-        "c)",
-    ]
-    kode = [
-        "def trapes(f, a, b, n):",
-        "    dx = (b - a) / n",
-        "    s = (f(a) + f(b)) / 2",
-        "    for i in range(1, n):",
-        "        s += f(a + i * dx)",
-        "    return s * dx",
+    steg = [
+        ("Når vi må regne tilnærmet", [
+            r"Noen funksjoner har ingen antiderivert vi kan skrive opp med vanlige "
+            r"funksjoner. $e^{-x^2/4}$ er en av dem.",
+            "Arealet finnes likevel. Da lar vi en datamaskin legge sammen mange små biter.",
+        ], dict(funk=3, a=0.0, b=4.0, n=4, metode="venstre")),
+        ("Midtpunkt", [
+            "Leser vi av høyden midt i hver del, blir det litt for mye på den ene siden og "
+            "litt for lite på den andre.",
+            "De to feilene opphever nesten hverandre. Se hvor mye mindre avviket er enn "
+            "for venstre side.",
+        ], dict(n=4, metode="midt")),
+        ("Trapesmetoden", [
+            "Vi kan også trekke rette linjer mellom punktene på grafen. Da blir hver bit "
+            "et trapes.",
+            r"Arealet er gjennomsnittet av de to høydene ganger bredden:",
+            r"$\frac{f(x_i)+f(x_{i+1})}{2}\cdot\Delta x$",
+        ], dict(n=3, metode="trapes")),
+        ("Dobbelt så mange deler", [
+            r"Her er $f(x)=\frac{1}{4}x^2+1$ med $n=4$ og trapesmetoden.",
+            "Grafen krummer oppover, så linjene ligger over den, og svaret blir litt for "
+            "stort.",
+            r"Dra $n$ til 8: Avviket blir omtrent en firedel. For venstre side blir det "
+            "bare omtrent halvert.",
+        ], dict(funk=0, a=0.0, b=4.0, n=4, metode="trapes")),
+        ("Slik gjør datamaskinen det", [
+            "De to ytterste høydene hører til ett trapes hver, og teller derfor halvt. "
+            "Alle de andre teller helt.",
+            "KODE def trapes(f, a, b, n):",
+            "KODE     dx = (b - a) / n",
+            "KODE     s = (f(a) + f(b)) / 2",
+            "KODE     for i in range(1, n):",
+            "KODE         s += f(a + i * dx)",
+            "KODE     return s * dx",
+        ], dict(funk=3, n=12, metode="trapes")),
     ]
 
     def tegn(self, p, s):
@@ -437,7 +463,7 @@ class NumeriskIntegrasjon(MedFunksjon):
             m: trappesum(f, a, b, n, m) for m in ("venstre", "midt", "trapes")
         }
         p.formel(
-            rf"$\int_{{{grense(a)}}}^{{{grense(b)}}}{valg['navn']}\,\mathrm{{d}}x"
+            rf"$\int_{{{grense(a)}}}^{{{grense(b)}}}{integrand(valg['navn'])}\,\mathrm{{d}}x"
             rf"\approx {mtall(summer[s['metode']], 4)}$"
         )
         return [
@@ -458,23 +484,36 @@ class Fundamentalteoremet(MedFunksjon):
     kort = "Fundamentalteoremet"
     start = dict(funk=2, a=0.0, x=3.0)
     avspilling = ("x", -1, 6, 8)
-    teori = [
-        r"La $G(x)$ være arealet med fortegn fra $a$ til $x$. Da er "
-        r"$G^{\prime}(x)=f(x)$.",
-        r"Høyden på $f$ sier altså hvor bratt $G$ er. Se på tangenten!",
-        r"Derfor er $\int_a^b f(x)\,\mathrm{d}x=F(b)-F(a)$ når $F^{\prime}=f$.",
-        "Prøv: Hva skjer med G når f skifter fortegn? Hva skjer med formen på G når du "
-        "flytter a?",
-    ]
-    oppgave = [
-        r"La $G(x)=\int_0^x (t^2+1)\,\mathrm{d}t$.",
-        r"a) Finn $G^{\prime}(2)$ uten å integrere.",
-        r"b) Finn $G(3)$.",
-    ]
-    losning = [
-        r"a) $G^{\prime}(x)=x^2+1$, så $G^{\prime}(2)=5$.",
-        r"b) $G(3)=\left[\frac{1}{3}t^3+t\right]_0^3$",
-        r"$=(9+3)-0=12$",
+    steg = [
+        ("Arealet blir en funksjon", [
+            r"La venstre grense $a$ stå stille, og la høyre grense $x$ flytte seg.",
+            r"Arealet så langt kaller vi $G(x)$. Den nederste grafen viser hvor stort det er "
+            r"for hver $x$.",
+        ], dict(funk=2, a=0.0, x=1.0)),
+        ("Hvor fort vokser arealet?", [
+            r"Flytter vi $x$ et lite stykke $\Delta x$, får vi en ny tynn stripe. Den er "
+            r"omtrent $f(x)$ høy og $\Delta x$ bred.",
+            r"$\Delta G\approx f(x)\cdot\Delta x$",
+            r"Deler vi på $\Delta x$, får vi $\frac{\Delta G}{\Delta x}\approx f(x)$. "
+            r"I grensen blir det:",
+            r"$G^{\prime}(x)=f(x)$",
+        ], dict(funk=2, a=0.0, x=1.5)),
+        ("Se på toppunktet", [
+            r"I $x=2$ er $f(x)=0$. Da kommer det ikke til noe areal, så tangenten til $G$ er "
+            r"vannrett.",
+            r"Så lenge $f$ er positiv, stiger $G$. Når $f$ blir negativ, synker $G$.",
+        ], dict(funk=2, a=0.0, x=2.0)),
+        ("Startpunktet betyr lite", [
+            r"Flytter vi $a$, får $G$ akkurat samme form. Den blir bare løftet eller senket.",
+            r"Stigningen er den samme, og derfor er $G^{\prime}=f$ uansett hvor vi starter.",
+        ], dict(funk=2, a=1.0, x=4.0)),
+        ("Derfor virker metoden", [
+            r"Finner vi en $F$ med $F^{\prime}=f$, har den samme form som $G$. Arealet er da "
+            r"hvor mye $F$ har endret seg:",
+            r"$\int_a^b f(x)\,\mathrm{d}x=F(b)-F(a)$",
+            "Vi slipper altså å legge sammen uendelig mange striper. Vi kan derivere "
+            "baklengs i stedet.",
+        ], dict(funk=2, a=0.0, x=5.0)),
     ]
 
     def tegn(self, p, s):
@@ -529,23 +568,30 @@ class UbestemtIntegral(Tema):
     start = dict(C=1.0, x=1.0)
     glidere = [("C", "Konstanten C", -3, 3, 0.1)]
     avspilling = ("C", -3, 3, 6)
-    teori = [
-        r"Å finne $\int f(x)\,\mathrm{d}x$ er å derivere baklengs: Vi leter etter alle "
-        r"$F$ slik at $F^{\prime}(x)=f(x)$.",
-        r"En konstant forsvinner når vi deriverer. Derfor finnes det uendelig mange "
-        r"svar, og vi skriver $+\,C$.",
-        "Prøv: Dra i C. Kurven flytter seg opp og ned, men alle tangentene for samme x "
-        "er parallelle.",
-    ]
-    oppgave = [
-        r"a) Finn $\int (6x^2-4x+3)\,\mathrm{d}x$.",
-        r"b) Finn den antideriverte som går gjennom punktet $(1,\,5)$.",
-    ]
-    losning = [
-        r"a) $2x^3-2x^2+3x+C$",
-        r"b) $F(1)=2-2+3+C=5$ gir $C=2$, så",
-        r"$F(x)=2x^3-2x^2+3x+2$",
-        "Kontroller ved å derivere!",
+    steg = [
+        ("Derivere baklengs", [
+            r"Vi kjenner $f$ og leter etter en $F$ som har $f$ som derivert.",
+            r"Høyden på $f$ øverst forteller hvor bratt $F$ skal være nederst. $F$ kalles en "
+            r"antiderivert til $f$.",
+        ], dict(C=0.0, x=2.0)),
+        ("Regelen for potenser", [
+            "Når vi deriverer, ganger vi med eksponenten og trekker fra 1. Baklengs legger vi "
+            "til 1 og deler på den nye eksponenten:",
+            r"$\int x^n\,\mathrm{d}x=\frac{x^{n+1}}{n+1}+C,\;\; n\neq -1$",
+            r"Her: $\frac{1}{2}x^2$ blir $\frac{1}{2}\cdot\frac{x^3}{3}=\frac{1}{6}x^3$, og "
+            r"$-1$ blir $-x$.",
+        ], dict(C=0.0, x=1.0)),
+        ("Hvorfor + C?", [
+            r"En konstant forsvinner når vi deriverer. $F(x)+2$ har derfor samme "
+            r"derivert som $F(x)$.",
+            "Grafen er bare flyttet opp. For samme x er alle tangentene parallelle.",
+        ], dict(C=2.0, x=1.0)),
+        ("En hel familie av svar", [
+            r"Det ubestemte integralet er alle disse kurvene på en gang. Det skriver vi som "
+            r"$F(x)+C$.",
+            r"Vet vi ett punkt på kurven, er $C$ bestemt. Skal den gå gjennom $(0,\,-1)$, må "
+            r"$C=-1$.",
+        ], dict(C=-1.0, x=0.0)),
     ]
 
     def tegn(self, p, s):
@@ -590,23 +636,30 @@ class Arealberegninger(MedFunksjon):
     tittel = "Arealberegninger"
     start = dict(funk=2, a=0.0, b=5.0)
     avspilling = ("b", 0.25, 6, 7)
-    teori = [
-        "Integralet regner areal under x-aksen som negativt.",
-        "Vil du ha det virkelige arealet, må du dele opp i nullpunktene og skifte "
-        "fortegn på delene under x-aksen.",
-        r"Areal $=\int_a^b |f(x)|\,\mathrm{d}x$",
-        "Prøv: Finn en b slik at integralet blir omtrent 0. Hva er arealet da?",
-    ]
-    oppgave = [
-        r"La $f(x)=x^2-4$.",
-        r"a) Finn $\int_0^3 f(x)\,\mathrm{d}x$.",
-        r"b) Finn arealet mellom grafen og $x$-aksen fra $x=0$ til $x=3$.",
-    ]
-    losning = [
-        r"a) $\left[\frac{1}{3}x^3-4x\right]_0^3=9-12=-3$",
-        r"b) Nullpunkt i $x=2$.",
-        r"$\int_0^2 f\,\mathrm{d}x=-\frac{16}{3},\quad\int_2^3 f\,\mathrm{d}x=\frac{7}{3}$",
-        r"Areal $=\frac{16}{3}+\frac{7}{3}=\frac{23}{3}\approx 7{,}67$",
+    steg = [
+        ("Over x-aksen", [
+            r"Når $f(x)\geq 0$, er integralet lik arealet under grafen.",
+            r"Her går grensene fra 0 til 2, og alt er blått.",
+        ], dict(funk=2, a=0.0, b=2.0)),
+        ("Under x-aksen", [
+            r"Mellom 2 og 5 er $f(x)$ negativ. Da blir også $f(x)\cdot\Delta x$ negativ for "
+            r"hver stripe.",
+            "Integralet blir et negativt tall, men et areal kan ikke være negativt. Derfor "
+            "snur vi fortegnet når vi vil ha arealet.",
+        ], dict(funk=2, a=2.0, b=5.0)),
+        ("Litt av hvert", [
+            "Går vi over et nullpunkt, trekker integralet det røde fra det blå:",
+            "integralet = blått − rødt",
+            "arealet = blått + rødt",
+            r"Skal vi ha arealet, deler vi opp i nullpunktet, her $x=2$, og regner ut hver "
+            r"del for seg.",
+        ], dict(funk=2, a=0.0, b=5.0)),
+        ("Null betyr ikke tomt", [
+            r"Med $b\approx 3{,}33$ er det like mye blått som rødt. Integralet er omtrent 0, "
+            r"men arealet er det ikke.",
+            r"Med absoluttverdi teller alt positivt:",
+            r"Areal $=\int_a^b |f(x)|\,\mathrm{d}x$",
+        ], dict(funk=2, a=0.0, b=10 / 3)),
     ]
 
     def tegn(self, p, s):
@@ -623,7 +676,7 @@ class Arealberegninger(MedFunksjon):
         over = float(trapezoid(np.maximum(f(x), 0), x))
         under = over - integral
         p.formel(
-            rf"$\int_{{{grense(a)}}}^{{{grense(b)}}}{valg['navn']}\,\mathrm{{d}}x"
+            rf"$\int_{{{grense(a)}}}^{{{grense(b)}}}{integrand(valg['navn'])}\,\mathrm{{d}}x"
             rf"={mtall(integral, 3)}$"
         )
         return [
@@ -638,23 +691,37 @@ class ArealMellomGrafer(Tema):
     tittel = "Areal mellom grafer"
     start = dict(eks=0, a=0.0, b=3.0)
     avspilling = ("b", 0.25, 6, 7)
-    teori = [
-        r"Når $f$ ligger over $g$, er arealet mellom dem "
-        r"$\int_a^b\left(f(x)-g(x)\right)\mathrm{d}x$",
-        "Tenk på det som mange tynne striper med høyde «øverst minus nederst».",
-        r"Skal du finne et avgrenset område, løser du $f(x)=g(x)$ for å finne grensene.",
-        "Prøv: Punktene fester seg i skjæringspunktene. Hva skjer når du drar b forbi?",
+    steg = [
+        ("Striper mellom to grafer", [
+            r"Tenk på området som mange tynne, loddrette striper.",
+            r"Hver stripe går fra $g$ opp til $f$, så høyden er $f(x)-g(x)$. Det er øverst "
+            r"minus nederst.",
+        ], dict(eks=0, a=1.0, b=2.0)),
+        ("Legg sammen stripene", [
+            r"Summen av alle stripene blir et integral:",
+            r"$\int_a^b\left(f(x)-g(x)\right)\,\mathrm{d}x$",
+            "Det spiller ingen rolle om grafene ligger over eller under x-aksen. Bare "
+            "avstanden mellom dem teller.",
+        ], dict(eks=0, a=0.5, b=2.5)),
+        ("Finn grensene", [
+            r"Et avgrenset område begynner og slutter der grafene møtes, altså der "
+            r"$f(x)=g(x)$.",
+            r"$4x-x^2=x$",
+            r"$x(3-x)=0$",
+            r"Det gir $x=0$ og $x=3$.",
+        ], dict(eks=0, a=0.0, b=3.0)),
+        ("Regn ut", [
+            r"$\int_0^3(3x-x^2)\,\mathrm{d}x$",
+            r"$=\left[\frac{3}{2}x^2-\frac{1}{3}x^3\right]_0^3$",
+            r"$=\frac{27}{2}-9=\frac{9}{2}$",
+        ], dict(eks=0, a=0.0, b=3.0)),
+        ("Når grafene bytter plass", [
+            r"Etter skjæringspunktet ligger $g$ øverst, og $f(x)-g(x)$ blir negativ. Det er "
+            r"det røde området.",
+            "Da må vi dele opp i skjæringspunktet og bytte rekkefølge i den siste delen.",
+        ], dict(eks=0, a=0.0, b=4.0)),
     ]
-    oppgave = [
-        r"Finn arealet av området som er avgrenset av $f(x)=4-x^2$ og $g(x)=x+2$.",
-    ]
-    losning = [
-        r"$4-x^2=x+2$ gir $x=-2$ og $x=1$.",
-        r"$f$ ligger øverst mellom dem:",
-        r"$\int_{-2}^1(2-x-x^2)\,\mathrm{d}x$",
-        r"$=\left[2x-\frac{1}{2}x^2-\frac{1}{3}x^3\right]_{-2}^1$",
-        r"$=\frac{7}{6}-\left(-\frac{10}{3}\right)=\frac{9}{2}$",
-    ]
+
     eksempler = [
         dict(
             f=lambda x: 4 * x - x**2, g=lambda x: x, fn="4x-x^2", gn="x",
@@ -707,23 +774,42 @@ class DelvisIntegrasjon(Tema):
     tittel = "Delvis integrasjon"
     start = dict(eks=0, t=0.75)
     avspilling = ("t", 0.05, 1, 5)
-    teori = [
-        r"$\int u\cdot v^{\prime}\,\mathrm{d}x=u\cdot v-\int u^{\prime}\cdot v\,\mathrm{d}x$",
-        r"Kurven er punktene $(u,\,v)$. Hele rektangelet har areal $u\cdot v$. Kurven deler "
-        r"det i to: det grønne vi leter etter, og det blå vi trekker fra.",
-        r"Velg $u$ slik at $u^{\prime}$ blir enklere enn $u$.",
-        "Prøv: Dra punktet langs kurven og sjekk at grønt + blått = uv.",
+    steg = [
+        ("Produktregelen baklengs", [
+            r"Produktregelen sier at $(u\cdot v)^{\prime}=u^{\prime}v+u\,v^{\prime}$.",
+            r"Integrerer vi begge sider og flytter ett ledd over, får vi:",
+            r"$\int u\,v^{\prime}\,\mathrm{d}x=u\,v-\int u^{\prime}\,v\,\mathrm{d}x$",
+            "Vi bytter altså et vanskelig integral mot et som forhåpentlig er lettere.",
+        ], dict(eks=0, t=0.5)),
+        ("Formelen som et bilde", [
+            r"Kurven er punktene $(u,\,v)$ når $x$ øker. Rektangelet ut til punktet har "
+            r"areal $u\cdot v$.",
+            r"Kurven deler rektangelet i to. Det grønne er $\int u\,v^{\prime}\,\mathrm{d}x$, "
+            r"og det blå er $\int u^{\prime}\,v\,\mathrm{d}x$.",
+            "Derfor er grønt = hele rektangelet − blått.",
+        ], dict(eks=0, t=0.9)),
+        ("Et eksempel", [
+            r"Vi vil finne $\int x\,e^x\,\mathrm{d}x$. Vi velger",
+            r"$u=x$ og $v^{\prime}=e^x$, som gir",
+            r"$u^{\prime}=1$ og $v=e^x$.",
+            r"$\int x\,e^x\,\mathrm{d}x=x\,e^x-\int 1\cdot e^x\,\mathrm{d}x$",
+            r"$=x\,e^x-e^x+C$",
+        ], dict(eks=0, t=0.75)),
+        ("Hva skal være u?", [
+            r"Velg $u$ slik at den blir enklere når du deriverer den.",
+            r"I $\int x\cos x\,\mathrm{d}x$ velger vi $u=x$, for da er $u^{\prime}=1$ og "
+            r"$x$ er borte.",
+            r"Hadde vi valgt $u=\cos x$, ville vi fått $x^2$ i det nye integralet, og det er "
+            r"verre.",
+        ], dict(eks=1, t=0.8)),
+        ("Et lurt triks", [
+            r"$\ln x$ ser ikke ut som et produkt, men vi kan skrive $\ln x\cdot 1$.",
+            r"Med $u=\ln x$ og $v^{\prime}=1$ blir $u^{\prime}=\frac{1}{x}$ og $v=x$:",
+            r"$\int\ln x\,\mathrm{d}x=x\ln x-\int\frac{1}{x}\cdot x\,\mathrm{d}x$",
+            r"$=x\ln x-x+C$",
+        ], dict(eks=2, t=0.8)),
     ]
-    oppgave = [
-        r"Finn $\int x\,e^{2x}\,\mathrm{d}x$.",
-        r"Tips: Hva blir enklest når du deriverer det?",
-    ]
-    losning = [
-        r"$u=x,\quad v^{\prime}=e^{2x}$",
-        r"$u^{\prime}=1,\quad v=\frac{1}{2}e^{2x}$",
-        r"$\int x\,e^{2x}\,\mathrm{d}x=\frac{1}{2}x\,e^{2x}-\int\frac{1}{2}e^{2x}\,\mathrm{d}x$",
-        r"$=\frac{1}{2}x\,e^{2x}-\frac{1}{4}e^{2x}+C$",
-    ]
+
     # x går fra start til slutt, og H er integralet av u' v fra start til x
     eksempler = [
         dict(
@@ -792,24 +878,33 @@ class Variabelskifte(Tema):
         ("k", "Uthevet stripe", 1, 40, 1),
     ]
     avspilling = ("k", 1, 40, 8)
-    teori = [
-        r"$\int f(u(x))\cdot u^{\prime}(x)\,\mathrm{d}x=\int f(u)\,\mathrm{d}u$",
-        r"Hver stripe til venstre har en makker til høyre. Bredden blir ganget med "
-        r"$u^{\prime}(x)$ og høyden delt på det, så arealet er det samme.",
-        r"Det er det $\mathrm{d}u=u^{\prime}(x)\,\mathrm{d}x$ betyr!",
-        "Prøv: Dra i b. Husk at grensene også må byttes.",
+    steg = [
+        ("Kjerneregelen baklengs", [
+            r"Når vi deriverer $\sin(x^2)$, gir kjerneregelen $\cos(x^2)\cdot 2x$.",
+            r"Ser vi en kjerne $u$ ganget med sin egen derivert $u^{\prime}$, kan vi gå den "
+            r"veien tilbake:",
+            r"$\int f(u)\cdot u^{\prime}\,\mathrm{d}x=\int f(u)\,\mathrm{d}u$",
+        ], dict(eks=0, n=8, k=2, t=1.0)),
+        ("Stripene har en makker", [
+            r"Den gule stripen til venstre og den til høyre har samme areal.",
+            r"Går vi fra $x$ til $u$, blir bredden ganget med $u^{\prime}(x)$. Høyden blir delt "
+            r"på det samme tallet, så arealet er uendret.",
+            r"Se på $\Delta x\to\Delta u$ i tallene over.",
+        ], dict(eks=0, n=8, k=6, t=1.0)),
+        (r"Hva betyr $\mathrm{d}u$?", [
+            r"$\mathrm{d}u=u^{\prime}(x)\,\mathrm{d}x$ sier hvor mye en tynn stripe strekkes.",
+            r"Her er $u=x^2$, så $\mathrm{d}u=2x\,\mathrm{d}x$. Hele $2x\,\mathrm{d}x$ kan "
+            r"byttes med $\mathrm{d}u$:",
+            r"$\int 2x\cos(x^2)\,\mathrm{d}x=\int\cos u\,\mathrm{d}u$",
+            r"$=\sin u+C=\sin(x^2)+C$",
+        ], dict(eks=0, n=20, k=12, t=1.0)),
+        ("Husk nye grenser", [
+            r"Grensene hører til $x$. Når vi bytter variabel, må de regnes om til $u$.",
+            r"Her er $u=x^2+1$. Når $x$ starter i 0, starter $u$ i 1. Derfor begynner ikke "
+            r"området til høyre i origo.",
+        ], dict(eks=1, n=12, k=6, t=1.0)),
     ]
-    oppgave = [
-        r"a) Finn $\int 2x(x^2+1)^3\,\mathrm{d}x$.",
-        r"b) Finn $\int_0^1 2x(x^2+1)^3\,\mathrm{d}x$.",
-    ]
-    losning = [
-        r"a) $u=x^2+1$ gir $\mathrm{d}u=2x\,\mathrm{d}x$",
-        r"$\int u^3\,\mathrm{d}u=\frac{1}{4}u^4+C$",
-        r"$=\frac{1}{4}(x^2+1)^4+C$",
-        r"b) Nye grenser: $u(0)=1$ og $u(1)=2$",
-        r"$\left[\frac{1}{4}u^4\right]_1^2=4-\frac{1}{4}=\frac{15}{4}$",
-    ]
+
     eksempler = [
         dict(
             venstre=r"2x\cdot\cos(x^2)", hoyre=r"\cos u", un="x^2", maks=1.25,
@@ -885,23 +980,33 @@ class Delbrokoppspalting(Tema):
     start = dict(p=1, q=4, r=2, s=-1, x=0.5)
     glidere = [("p", "p", -5, 5, 1), ("q", "q", -5, 5, 1)]
     avspilling = ("x", -5, 5, 8)
-    teori = [
-        "En brøk med faktorisert nevner kan deles opp i enklere brøker, og de har "
-        "antideriverte vi kjenner.",
-        r"$\int\frac{A}{x-r}\,\mathrm{d}x=A\,\ln|x-r|+C$",
-        r"Gang med fellesnevneren og sett inn $x$ lik hvert nullpunkt. Da får du $A$ "
-        r"og $B$ hver for seg.",
-        "Prøv: Dra i r og s, og endre p og q. Den hvite grafen er alltid summen av den blå og den grønne.",
-    ]
-    oppgave = [
-        r"Finn $\int\frac{5x-1}{(x-1)(x+1)}\,\mathrm{d}x$.",
-        r"Still inn figuren og sjekk svaret ditt.",
-    ]
-    losning = [
-        r"$5x-1=A(x+1)+B(x-1)$",
-        r"$x=1$ gir $4=2A$, så $A=2$.",
-        r"$x=-1$ gir $-6=-2B$, så $B=3$.",
-        r"Svar: $2\ln|x-1|+3\ln|x+1|+C$",
+    steg = [
+        ("En brøk vi ikke kan integrere", [
+            r"Den hvite grafen er $\frac{x+4}{(x-2)(x+1)}$. Vi har ingen regel som gir oss "
+            r"svaret direkte.",
+            r"Men hver av de enkle brøkene kan vi:",
+            r"$\int\frac{A}{x-r}\,\mathrm{d}x=A\ln|x-r|+C$",
+        ], dict(p=1, q=4, r=2, s=-1, x=0.5)),
+        ("Del den i to", [
+            "Den hvite grafen er summen av den blå og den grønne:",
+            r"$\frac{x+4}{(x-2)(x+1)}=\frac{A}{x-2}+\frac{B}{x+1}$",
+            "Hver av de to tar seg av én asymptote. Punktene viser at blå + grønn = hvit "
+            "for alle x.",
+        ], dict(p=1, q=4, r=2, s=-1, x=3.5)),
+        ("Finn A og B", [
+            r"Gang med fellesnevneren:",
+            r"$x+4=A(x+1)+B(x-2)$",
+            r"Sett inn tall som gjør et ledd lik null:",
+            r"$x=2$ gir $6=3A$, så $A=2$.",
+            r"$x=-1$ gir $3=-3B$, så $B=-1$.",
+        ], dict(p=1, q=4, r=2, s=-1, x=0.5)),
+        ("Integrer hver for seg", [
+            r"$\int\left(\frac{2}{x-2}-\frac{1}{x+1}\right)\,\mathrm{d}x$",
+            r"$=2\ln|x-2|-\ln|x+1|+C$",
+            r"Vi bruker absoluttverdi fordi uttrykkene kan være negative, og logaritmen "
+            r"bare finnes for positive tall.",
+            "Dra i r og s, eller endre p og q, og se hvordan A og B følger med.",
+        ], dict(p=1, q=4, r=2, s=-1, x=-2.5)),
     ]
 
     def tegn(self, p, s):
@@ -1014,9 +1119,10 @@ class Integrasjon(Scene):
 
     def setup(self):
         self.temaer = [T() for T in TEMAER]
-        self.tilstander = [dict(T.start) for T in TEMAER]
+        self.tilstander = [T.start | T.steg[0][2] for T in TEMAER]
         self.valgt = 0
-        self.fane = "teori"
+        self.steg = 0
+        self.overgang = None
         self.spiller = False
         self.dratt = None
         self.aksebuffer: dict[tuple, tuple[Axes, VGroup]] = {}
@@ -1151,10 +1257,10 @@ class Integrasjon(Scene):
             ))
             self.tegn(tekst(navn, (v + 0.58, topp - 0.33), storrelse, LYS))
         for i, linje in enumerate([
-            "Dra i gule punkter og glidere",
-            "1–9 / piler: bytt tema",
+            "Piltaster: neste / forrige steg",
+            "1–9: velg tema",
             "Mellomrom: spill av",
-            "R: nullstill   Esc: avslutt",
+            "R: tilbake   Esc: avslutt",
         ]):
             self.tegn(tekst(linje, (v + 0.3, -2.95 - 0.24 * i), 0.135, DEMPET))
 
@@ -1191,22 +1297,23 @@ class Integrasjon(Scene):
             self.tegn(tekst(navn, (v, y), 0.165, DEMPET))
             self.tegn(tekst(verdi, (h, y), 0.2, farge, 1, fet=True))
             y -= 0.36
+        overskrift, avsnitt, _ = tema.steg[self.steg]
         y -= 0.05
-        bredde = (h - v - 0.2) / 3
-        for i, navn in enumerate(("teori", "oppgave", "løsning")):
-            x = v + i * (bredde + 0.1)
-            self.klikkflate(
-                (x, y - 0.2, x + bredde, y + 0.2), lambda n=navn: setattr(self, "fane", n),
-                self.fane == navn, BAKGRUNN,
-            )
-            self.tegn(tekst(navn.capitalize(), (x + bredde / 2, y - 0.06), 0.16, LYS, 0.5))
-        y -= 0.55
-        innhold = {
-            "teori": tema.teori, "oppgave": tema.oppgave, "løsning": tema.losning,
-        }[self.fane]
-        for avsnitt in innhold:
+        self.tegn(strek((v, y + 0.1, 0), (h, y + 0.1, 0), FLATE_AKTIV, 2))
+        y -= 0.25
+        self.tegn(tekst(f"Steg {self.steg + 1} av {len(tema.steg)}", (v, y), 0.15, DEMPET))
+        y -= 0.33
+        for linje in del_i_linjer(overskrift, h - v, 0.21):
+            self.tegn(tekst(linje, (v, y), 0.21, GUL))
+            y -= 0.31
+        y -= 0.06
+        for tekstbit in avsnitt:
+            if tekstbit.startswith("KODE "):
+                self.tegn(tekst(tekstbit[5:], (v, y), 0.145, GRONN, font="DejaVu Sans Mono"))
+                y -= 0.22
+                continue
             storrelse = 0.175
-            for linje in del_i_linjer(avsnitt, h - v, storrelse):
+            for linje in del_i_linjer(tekstbit, h - v, storrelse):
                 # Brøker og integraltegn trenger mer plass over og under seg enn vanlig tekst
                 punkter = tekst_til_punkter(linje, "DejaVu Sans", False)[0] * storrelse
                 krymp = min(1, (h - v) / max(punkter[:, 0].max(), 1e-6))
@@ -1214,15 +1321,36 @@ class Integrasjon(Scene):
                 self.tegn(tekst(linje, (v, y), storrelse * krymp, LYS))
                 y -= 0.29 + max(0.0, -krymp * punkter[:, 1].min() - 0.05)
             y -= 0.13
-        if self.fane == "løsning":
-            for linje in tema.kode:
-                self.tegn(tekst(linje, (v, y), 0.145, GRONN, font="DejaVu Sans Mono"))
-                y -= 0.22
         self.panelbunn = y
+
+        siste = self.steg == len(tema.steg) - 1
+        midten = (v + h) / 2
+        for x0, x1, navn, retning in (
+            (v, midten - 0.05, "Forrige", -1),
+            (midten + 0.05, h, "Neste tema" if siste else "Neste", 1),
+        ):
+            if retning < 0 and self.steg == self.valgt == 0:
+                continue
+            self.klikkflate(
+                (x0, -3.75, x1, -3.3), lambda d=retning: self.bla(d),
+                farge=FLATE_AKTIV if retning > 0 else BAKGRUNN,
+            )
+            self.tegn(tekst(navn, ((x0 + x1) / 2, -3.59), 0.18, LYS, 0.5))
 
     # Hendelser
 
     def update_frame(self, dt: float = 0, force_draw: bool = False) -> None:
+        if self.overgang:
+            fra, til, start = self.overgang
+            andel = min((time.time() - start) / 1.2, 1)
+            for nokkel in til:
+                verdi = interpolate(fra[nokkel], til[nokkel], smooth(andel))
+                self.tilstander[self.valgt][nokkel] = (
+                    round(verdi) if nokkel in "nk" else float(verdi)
+                )
+            if andel == 1:
+                self.overgang = None
+            self.endret = True
         if self.spiller:
             nokkel, fra, til, sekunder = self.temaer[self.valgt].avspilling
             s = self.tilstander[self.valgt]
@@ -1241,17 +1369,44 @@ class Integrasjon(Scene):
         super().update_frame(dt, force_draw)
 
     def spill_av(self) -> None:
+        self.avbryt_overgang()
         self.spiller = not self.spiller and self.temaer[self.valgt].avspilling is not None
         self.spillestart = time.time()
 
+    def avbryt_overgang(self) -> None:
+        self.overgang = None
+
     def velg(self, i: int) -> None:
         self.valgt = i % len(self.temaer)
-        self.fane = "teori"
+        self.vis_steg(0)
+
+    def bla(self, retning: int) -> None:
+        """Ett steg fram eller tilbake, og videre til neste eller forrige tema i endene"""
+        nytt = self.steg + retning
+        if nytt < 0:
+            if self.valgt > 0:
+                self.valgt -= 1
+                self.vis_steg(len(self.temaer[self.valgt].steg) - 1)
+        elif nytt >= len(self.temaer[self.valgt].steg):
+            self.velg(self.valgt + 1)
+        else:
+            self.vis_steg(nytt)
+
+    def vis_steg(self, i: int) -> None:
+        """Bytter forklaring, og lar figuren gli over til det den handler om"""
+        self.steg = i
         self.spiller = False
         self.dratt = None
+        tema, s = self.temaer[self.valgt], self.tilstander[self.valgt]
+        maal = tema.steg[i][2]
+        # Bare størrelser som kan endres jevnt, glir. Resten, som valg av funksjon, byttes.
+        glir = {k: v for k, v in maal.items() if k in ("a", "b", "x", "n", "k", "C", "t")}
+        s.update({k: v for k, v in maal.items() if k not in glir})
+        self.overgang = ({k: s[k] for k in glir}, glir, time.time())
 
     def on_mouse_press(self, point, button, mods) -> None:
         self.endret = True
+        self.avbryt_overgang()
         avstander = [get_norm(point - sted) for sted, _ in self.drapunkter]
         if avstander and min(avstander) < 0.3:
             self.dratt = self.drapunkter[int(np.argmin(avstander))][1]
@@ -1284,18 +1439,15 @@ class Integrasjon(Scene):
 
     def on_key_press(self, symbol: int, modifiers: int) -> None:
         self.endret = True
-        faner = {ord("t"): "teori", ord("o"): "oppgave", ord("l"): "løsning"}
         if symbol == Keys.ESCAPE or (symbol == ord("q") and modifiers & Mods.CTRL_OR_CMD):
             self.quit_interaction = True
         elif symbol == Keys.SPACE:
             self.spill_av()
         elif symbol in (Keys.LEFT, Keys.RIGHT):
-            self.velg(self.valgt + (1 if symbol == Keys.RIGHT else -1))
+            self.bla(1 if symbol == Keys.RIGHT else -1)
+        elif symbol in (Keys.UP, Keys.DOWN):
+            self.velg(self.valgt + (1 if symbol == Keys.DOWN else -1))
         elif ord("1") <= symbol <= ord("9"):
             self.velg(symbol - ord("1"))
         elif symbol == ord("r"):
-            self.dratt = None
-            self.spiller = False
-            self.tilstander[self.valgt] = dict(TEMAER[self.valgt].start)
-        elif symbol in faner:
-            self.fane = faner[symbol]
+            self.vis_steg(self.steg)
